@@ -8,25 +8,22 @@
 (menu-bar-mode -1)
 (scroll-bar-mode -1)
 (global-display-line-numbers-mode 1)
-;; (fido-vertical-mode 1)
-;; (keymap-set icomplete-fido-mode-map "TAB" #'icomplete-force-complete)
+(fido-vertical-mode 1)
+(keymap-set icomplete-fido-mode-map "TAB" #'icomplete-force-complete)
 
 ;; Smooth scrolling
 (pixel-scroll-precision-mode 1)
 (setq pixel-scroll-precision-use-momentum nil
-      pixel-scroll-precision-interpolation-factor 1.0
-      pixel-scroll-precision-large-scroll-height 40.0
+      pixel-scroll-precision-large-scroll-height nil
       mouse-wheel-progressive-speed nil
       mouse-wheel-scroll-amount '(1 ((shift) . 1))
       scroll-conservatively 101
-      scroll-margin 3
+      scroll-margin 0
       scroll-preserve-screen-position t)
 
-;;(set-face-attribute 'default nil :family "Isovka")
 (set-face-attribute 'default nil :height 140)
 
-
-(add-to-list 'custom-theme-load-path "~/.emacs.d/themes/")
+(add-to-list 'custom-theme-load-path (expand-file-name "themes/" user-emacs-directory))
 (load-theme 'my-theme t)
 
 (with-eval-after-load 'face-remap
@@ -39,7 +36,6 @@
 (keymap-global-set "C-0" #'global-text-scale-adjust)
 (keymap-global-set "C-<left>" #'previous-buffer)
 (keymap-global-set "C-<right>" #'next-buffer)
-(keymap-global-set "C-s" #'save-buffer)
 (keymap-global-set "C-x C-b" #'ibuffer)
 
 (setq dired-kill-when-opening-new-dired-buffer t)
@@ -55,8 +51,47 @@
         auto-save-file-name-transforms `((".*" ,autosave-dir t))
         create-lockfiles nil))
 
-(setq auto-save-visited-interval 5)
+(setopt auto-save-visited-interval 5)
 (auto-save-visited-mode 1)
+
+(defun my/auto-save-buffer (&optional buffer)
+  "Silently save BUFFER (or current buffer) if it is a modified local file buffer."
+  (let ((buf (cond
+              ((null buffer) (current-buffer))
+              ((bufferp buffer) buffer)
+              ((stringp buffer) (get-buffer buffer)))))
+    (when (and buf (buffer-live-p buf))
+      (with-current-buffer buf
+        (when (and buffer-file-name
+                   (buffer-modified-p)
+                   (not buffer-read-only)
+                   (not (file-remote-p buffer-file-name))
+                   (file-writable-p buffer-file-name))
+          (let ((save-silently t)
+                (inhibit-message t))
+            (save-buffer)))))))
+
+(defun my/auto-save-all-buffers (&rest _)
+  "Silently save all modified, writable local file-visiting buffers."
+  (unless (active-minibuffer-window)
+    (let ((save-silently t)
+          (inhibit-message t))
+      (save-some-buffers
+       t
+       (lambda ()
+         (and buffer-file-name
+              (buffer-modified-p)
+              (not buffer-read-only)
+              (not (file-remote-p buffer-file-name))
+              (file-writable-p buffer-file-name)))))))
+
+(advice-add 'kill-buffer :before #'my/auto-save-buffer)
+(advice-add 'eshell :before #'my/auto-save-all-buffers)
+(add-function :after after-focus-change-function
+              (lambda ()
+                (unless (frame-focus-state)
+                  (my/auto-save-all-buffers))))
+(add-hook 'window-selection-change-functions #'my/auto-save-all-buffers)
 
 (with-eval-after-load 'dired
   (keymap-set dired-mode-map "<left>" #'dired-up-directory)
@@ -92,6 +127,7 @@
 (electric-pair-mode 1)
 (setq show-paren-delay 0)
 (global-auto-revert-mode 1)
+(setq completion-preview-idle-delay 0.25)
 (add-hook 'prog-mode-hook #'completion-preview-mode)
 
 (use-package flycheck
@@ -101,9 +137,17 @@
               ("M-n" . flycheck-next-error)
               ("M-p" . flycheck-previous-error)))
 
+(use-package racket-mode
+  :ensure t
+  :hook ((racket-mode . racket-xp-mode)
+         (racket-mode . (lambda () (flycheck-mode -1))))
+  :custom
+  (racket-xp-after-change-refresh-delay 3)
+  (racket-show-functions '(racket-show-echo-area)))
+
 (defun my/toggle-eshell ()
   "Toggle an Eshell window at the bottom of the frame."
-  (inTeractive)
+  (interactive)
   (let ((buf (get-buffer "*eshell*")))
     (cond
      ((eq major-mode 'eshell-mode)
