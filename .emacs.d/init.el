@@ -1,15 +1,16 @@
 ;;; -*- lexical-binding: t; -*-
 
 (setq inhibit-startup-message t)
-(setq frame-inhibit-implied-resize t)
-(setq frame-resize-pixelwise t)
-(add-to-list 'default-frame-alist '(fullscreen . maximized))
 (tool-bar-mode -1)
 (menu-bar-mode -1)
 (scroll-bar-mode -1)
+(setq frame-inhibit-implied-resize t)
+(setq frame-resize-pixelwise t)
+(add-to-list 'default-frame-alist '(fullscreen . maximized))
+(setq display-line-numbers-type 'relative)
 (global-display-line-numbers-mode 1)
 (fido-vertical-mode 1)
-(keymap-set icomplete-fido-mode-map "TAB" #'icomplete-force-complete)
+(column-number-mode 1)
 
 ;; Smooth scrolling
 (pixel-scroll-precision-mode 1)
@@ -21,21 +22,29 @@
       scroll-margin 0
       scroll-preserve-screen-position t)
 
-(set-face-attribute 'default nil :height 140)
+(set-face-attribute 'default nil :family "Iosevka Extended" :height 140)
+(set-face-attribute 'fixed-pitch nil :family "Iosevka Extended" :height 1.0)
+
+(require 'package)
+(add-to-list 'package-archives '("melpa" . "https://melpa.org/packages/") t)
 
 (add-to-list 'custom-theme-load-path (expand-file-name "themes/" user-emacs-directory))
-(load-theme 'my-theme t)
+(use-package gruvbox-theme
+  :ensure t
+  :config
+  (load-theme 'gruvbox-dark-hard t))
 
 (with-eval-after-load 'face-remap
   (setq global-text-scale-adjust--increment-factor 15))
+
+
 
 (cua-mode 1)
 (keymap-global-set "C-=" #'global-text-scale-adjust)
 (keymap-global-set "C-+" #'global-text-scale-adjust)
 (keymap-global-set "C--" #'global-text-scale-adjust)
 (keymap-global-set "C-0" #'global-text-scale-adjust)
-(keymap-global-set "C-<left>" #'previous-buffer)
-(keymap-global-set "C-<right>" #'next-buffer)
+
 (keymap-global-set "C-x C-b" #'ibuffer)
 
 (setq dired-kill-when-opening-new-dired-buffer t)
@@ -95,8 +104,7 @@
 
 (with-eval-after-load 'dired
   (keymap-set dired-mode-map "<left>" #'dired-up-directory)
-  (keymap-set dired-mode-map "<right>" #'dired-find-file)
-  (keymap-set dired-mode-map "/" #'dired-isearch-filenames))
+  (keymap-set dired-mode-map "<right>" #'dired-find-file))
 
 (use-package org
   :ensure nil
@@ -123,6 +131,9 @@
   (org-return-follows-link t)
   (org-log-done 'time))
 
+;; idk, but emacs use dvipng for default, change to dvisvgm
+(setq org-preview-latex-default-process 'dvisvgm)
+
 ;; Programming helpers
 (electric-pair-mode 1)
 (setq show-paren-delay 0)
@@ -130,58 +141,41 @@
 (setq completion-preview-idle-delay 0.25)
 (add-hook 'prog-mode-hook #'completion-preview-mode)
 
+;;(use-package eglot
+;;  :ensure nil
+;;  :hook ((c-mode . eglot-ensure)
+;;         (c-ts-mode . eglot-ensure))
+;;  :custom
+;;  (eglot-autoshutdown t))
+
+(setq c-basic-offset 4)
+
 (use-package flycheck
   :ensure t
-  :hook (prog-mode . flycheck-mode)
+  :hook ((c-mode . flycheck-mode)
+         (c-ts-mode . flycheck-mode))
   :bind (:map flycheck-mode-map
               ("M-n" . flycheck-next-error)
               ("M-p" . flycheck-previous-error)))
 
 (use-package racket-mode
   :ensure t
-  :hook ((racket-mode . racket-xp-mode)
-         (racket-mode . (lambda () (flycheck-mode -1))))
+  :hook (racket-mode . racket-xp-mode)
   :custom
   (racket-xp-after-change-refresh-delay 3)
   (racket-show-functions '(racket-show-echo-area)))
-
-(defun my/toggle-eshell ()
-  "Toggle an Eshell window at the bottom of the frame."
-  (interactive)
-  (let ((buf (get-buffer "*eshell*")))
-    (cond
-     ((eq major-mode 'eshell-mode)
-      (if (> (count-windows) 1)
-          (delete-window)
-        (previous-buffer)))
-     ((and buf (get-buffer-window buf))
-      (delete-window (get-buffer-window buf)))
-     (t
-      (let ((win (split-window-below (floor (* 0.7 (window-total-height))))))
-        (select-window win)
-        (eshell))))))
-
-(use-package eshell
-  :ensure nil
-  :bind ("C-t" . my/toggle-eshell)
-  :hook (eshell-mode . (lambda ()
-                         (display-line-numbers-mode -1)
-                         (keymap-local-set "C-p" #'eshell-previous-input)
-                         (keymap-local-set "C-n" #'eshell-next-input)
-                         (keymap-local-set "C-l" #'eshell/clear)))
-  :custom
-  (eshell-banner-message "")
-  (eshell-scroll-to-bottom-on-input 'this)
-  (eshell-hist-ignoredups t)
-  (eshell-history-size 10000)
-  (eshell-destroy-buffer-when-process-dies t))
 
 (custom-set-variables
  ;; custom-set-variables was added by Custom.
  ;; If you edit it by hand, you could mess it up, so be careful.
  ;; Your init file should contain only one such instance.
  ;; If there is more than one, they won't work right.
- '(package-selected-packages '(flycheck)))
+ '(custom-safe-themes
+   '("bff893acaaa433e1a1e6692eac668c1aa7fedd5ac35d9f51a9f630c48a60d9aa"
+     "61f4e8e3a59071d7ddc8adf7f9314a970be16102b10f08821f67bd7372705131"
+     "1b796538c98b986db824a4d911ddd4a3ea0ce9a018248df1b993d074fab89926"
+     default))
+ '(package-selected-packages '(gruvbox-theme)))
 (custom-set-faces
  ;; custom-set-faces was added by Custom.
  ;; If you edit it by hand, you could mess it up, so be careful.
