@@ -60,48 +60,6 @@
         auto-save-file-name-transforms `((".*" ,autosave-dir t))
         create-lockfiles nil))
 
-(setopt auto-save-visited-interval 5)
-(auto-save-visited-mode 1)
-
-(defun my/auto-save-buffer (&optional buffer)
-  "Silently save BUFFER (or current buffer) if it is a modified local file buffer."
-  (let ((buf (cond
-              ((null buffer) (current-buffer))
-              ((bufferp buffer) buffer)
-              ((stringp buffer) (get-buffer buffer)))))
-    (when (and buf (buffer-live-p buf))
-      (with-current-buffer buf
-        (when (and buffer-file-name
-                   (buffer-modified-p)
-                   (not buffer-read-only)
-                   (not (file-remote-p buffer-file-name))
-                   (file-writable-p buffer-file-name))
-          (let ((save-silently t)
-                (inhibit-message t))
-            (save-buffer)))))))
-
-(defun my/auto-save-all-buffers (&rest _)
-  "Silently save all modified, writable local file-visiting buffers."
-  (unless (active-minibuffer-window)
-    (let ((save-silently t)
-          (inhibit-message t))
-      (save-some-buffers
-       t
-       (lambda ()
-         (and buffer-file-name
-              (buffer-modified-p)
-              (not buffer-read-only)
-              (not (file-remote-p buffer-file-name))
-              (file-writable-p buffer-file-name)))))))
-
-(advice-add 'kill-buffer :before #'my/auto-save-buffer)
-(advice-add 'eshell :before #'my/auto-save-all-buffers)
-(add-function :after after-focus-change-function
-              (lambda ()
-                (unless (frame-focus-state)
-                  (my/auto-save-all-buffers))))
-(add-hook 'window-selection-change-functions #'my/auto-save-all-buffers)
-
 (with-eval-after-load 'dired
   (keymap-set dired-mode-map "<left>" #'dired-up-directory)
   (keymap-set dired-mode-map "<right>" #'dired-find-file))
@@ -129,7 +87,10 @@
   (org-hide-emphasis-markers t)
   (org-ellipsis "[...]")
   (org-return-follows-link t)
-  (org-log-done 'time))
+  (org-log-done 'time)
+  :config
+  (setq org-format-latex-options
+        (plist-put org-format-latex-options :scale 1.5)))
 
 ;; idk, but emacs use dvipng for default, change to dvisvgm
 (setq org-preview-latex-default-process 'dvisvgm)
